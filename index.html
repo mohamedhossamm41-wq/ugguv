@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الامتحانات السريعة (اختياري + مقالي + وقت)</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #1e293b; padding: 16px; }
+    .container { max-width: 940px; margin: auto; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    h1, h2, h3 { margin-top: 0; color: #0f172a; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-weight: bold; background: #2563eb; color: #fff; transition: opacity 0.15s; }
+    button.secondary { background: #64748b; }
+    button.success { background: #16a34a; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input, select, textarea { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    .q-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #f8fafc; }
+    .exam-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge { background: #e0e7ff; color: #1d4ed8; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; display: inline-block; margin-left: 6px; }
+    .timer-box { background: #fef2f2; border: 2px solid #dc2626; color: #991b1b; padding: 10px 16px; border-radius: 10px; font-weight: bold; font-size: 16px; display: inline-block; margin-bottom: 12px; }
+    .result-card { border-right: 4px solid #16a34a; background: #f0fdf4; padding: 14px; border-radius: 8px; margin-bottom: 12px; }
+    .result-name { font-weight: bold; font-size: 16px; color: #0f172a; }
+    .result-score { font-weight: bold; color: #15803d; margin-top: 4px; }
+    .essay-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 8px; }
+    .hidden { display: none; }
+    .msg { padding: 12px 16px; border-radius: 10px; margin-top: 10px; font-weight: bold; font-size: 15px; }
+    .msg.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .msg.err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>منصة الامتحانات</h1>
+    <div class="tabs">
+      <button type="button" id="tabStudentBtn">دخول الطالب (حل الامتحانات)</button>
+      <button type="button" id="tabTeacherBtn" class="secondary">دخول المدرس (باسوورد)</button>
+    </div>
+    <div id="statusMsg"></div>
+  </div>
+
+  <!-- قسم الطالب -->
+  <div id="studentSection">
+    <div class="card">
+      <h2>الامتحانات المتاحة</h2>
+      <label>اختر السنة الدراسية:</label>
+      <select id="studentGradeSelect">
+        <option value="أولى إعدادي">أولى إعدادي</option>
+        <option value="تانية إعدادي">تانية إعدادي</option>
+        <option value="تالتة إعدادي">تالتة إعدادي</option>
+        <option value="أولى ثانوي">أولى ثانوي</option>
+        <option value="تانية ثانوي">تانية ثانوي</option>
+        <option value="تالتة ثانوي">تالتة ثانوي</option>
+      </select>
+      <button type="button" id="loadExamsBtn">عرض الامتحانات</button>
+      <div id="studentExamsList" style="margin-top: 14px;"></div>
+    </div>
+
+    <div id="takeExamCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 id="activeExamTitle" style="margin-bottom:4px;"></h2>
+          <span id="activeExamMeta" class="badge"></span>
+        </div>
+        <div id="examTimerDisplay" class="timer-box">الوقت المتبقي: --:--</div>
+      </div>
+
+      <label>اسم الطالب الكامل (ممنوع التكرار في نفس الامتحان):</label>
+      <input type="text" id="studentNameInput" placeholder="اكتب اسمك الثلاثي أو الكامل هنا..." />
+      <div id="studentQuestionsContainer"></div>
+      <button type="button" id="submitExamBtn" class="success">إرسال الإجابات</button>
+      <button type="button" id="cancelExamBtn" class="secondary">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- قسم المدرس -->
+  <div id="teacherSection" class="hidden">
+    <div id="teacherLoginCard" class="card">
+      <h2>دخول المدرس</h2>
+      <label>أدخل كلمة المرور:</label>
+      <input type="password" id="teacherPassInput" placeholder="كلمة المرور..." />
+      <button type="button" id="teacherLoginBtn">دخول</button>
+    </div>
+
+    <div id="teacherDashboard" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h2>إنشاء امتحان جديد + وقت الامتحان + نموذج الإجابة</h2>
+          <button type="button" id="teacherLogoutBtn" class="secondary">خروج</button>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label>السنة الدراسية:</label>
+            <select id="newExamGrade">
+              <option value="أولى إعدادي">أولى إعدادي</option>
+              <option value="تانية إعدادي">تانية إعدادي</option>
+              <option value="تالتة إعدادي">تالتة إعدادي</option>
+              <option value="أولى ثانوي">أولى ثانوي</option>
+              <option value="تانية ثانوي">تانية ثانوي</option>
+              <option value="تالتة ثانوي">تالتة ثانوي</option>
+            </select>
+          </div>
+          <div>
+            <label>عنوان الامتحان:</label>
+            <input type="text" id="newExamTitle" placeholder="مثال: امتحان الشهر الأول - علوم" />
+          </div>
+          <div>
+            <label>مدة الامتحان (بالدقائق):</label>
+            <input type="number" id="newExamDuration" value="20" min="1" max="300" />
+          </div>
+        </div>
+
+        <div id="builderQuestions"></div>
+        <button type="button" id="addQuestionBtn" class="secondary">+ إضافة سؤال</button>
+        <button type="button" id="saveExamBtn" class="success">نشر الامتحان ونموذج الإجابة</button>
+        <div id="publishConfirmBox"></div>
+      </div>
+
+      <div class="card">
+        <h2>نتائج الطلاب (الاسم وتحته النتيجة)</h2>
+        <label>اختر الامتحان لعرض نتائج الطلاب:</label>
+        <select id="resultsExamSelect"></select>
+        <button type="button" id="loadResultsBtn">تحديث النتائج</button>
+        <div id="resultsContainer" style="margin-top: 14px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, getDocs, doc, setDoc, getDoc, updateDoc, query, where, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCUGBUYO0g24MGtHTV61WwL7axepP0FJI8",
+    authDomain: "mmmmmmm-930b0.firebaseapp.com",
+    projectId: "mmmmmmm-930b0",
+    storageBucket: "mmmmmmm-930b0.firebasestorage.app",
+    messagingSenderId: "1070258004440",
+    appId: "1:1070258004440:web:868bb98d19007fcfbdd2ad",
+    measurementId: "G-P3JXBV9XET"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const TEACHER_PASSWORD = "1234";
+  let currentExam = null;
+  let timerInterval = null;
+  let isSubmitting = false;
+  const examsCache = {};
+
+  function showMsg(text, type = "ok") {
+    const el = document.getElementById("statusMsg");
+    el.innerHTML = `<div class="msg ${type}">${text}</div>`;
+  }
+
+  function normalizeStudentName(name) {
+    return name
+      .trim()
+      .toLowerCase()
+      .replace(/[أإآا]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/\s+/g, " ");
+  }
+
+  function buildStudentLockId(examId, studentName) {
+    const clean = normalizeStudentName(studentName).replace(/[^a-z0-9\u0600-\u06FF ]/gi, "").replace(/\s+/g, "_");
+    return `${examId}__${clean}`;
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  const tabStudentBtn = document.getElementById("tabStudentBtn");
+  const tabTeacherBtn = document.getElementById("tabTeacherBtn");
+  const studentSection = document.getElementById("studentSection");
+  const teacherSection = document.getElementById("teacherSection");
+
+  tabStudentBtn.addEventListener("click", () => {
+    studentSection.classList.remove("hidden");
+    teacherSection.classList.add("hidden");
+    tabStudentBtn.classList.remove("secondary");
+    tabTeacherBtn.classList.add("secondary");
+  });
+
+  tabTeacherBtn.addEventListener("click", () => {
+    studentSection.classList.add("hidden");
+    teacherSection.classList.remove("hidden");
+    tabTeacherBtn.classList.remove("secondary");
+    tabStudentBtn.classList.add("secondary");
+  });
+
+  document.getElementById("teacherLoginBtn").addEventListener("click", async () => {
+    const pass = document.getElementById("teacherPassInput").value.trim();
+    if (pass === TEACHER_PASSWORD) {
+      document.getElementById("teacherLoginCard").classList.add("hidden");
+      document.getElementById("teacherDashboard").classList.remove("hidden");
+      if (document.getElementById("builderQuestions").children.length === 0) {
+        addQuestionBlock();
+      }
+      await loadTeacherExamsDropdown();
+      showMsg("تم تسجيل دخول المدرس بنجاح");
+    } else {
+      showMsg("كلمة المرور غير صحيحة", "err");
+    }
+  });
+
+  document.getElementById("teacherLogoutBtn").addEventListener("click", () => {
+    document.getElementById("teacherPassInput").value = "";
+    document.getElementById("teacherDashboard").classList.add("hidden");
+    document.getElementById("teacherLoginCard").classList.remove("hidden");
+  });
+  function addQuestionBlock() {
+    const container = document.getElementById("builderQuestions");
+    const idx = container.children.length + 1;
+    const div = document.createElement("div");
+    div.className = "q-box builder-q";
+    div.innerHTML = `
+      <h3>سؤال رقم ${idx}</h3>
+      <div class="grid-2">
+        <div>
+          <label>نوع السؤال:</label>
+          <select class="q-type">
+            <option value="mcq">اختيار من متعدد</option>
+            <option value="essay">سؤال مقالي</option>
+          </select>
+        </div>
+        <div>
+          <label>درجة السؤال:</label>
+          <input type="number" class="q-points" value="2" min="1" />
+        </div>
+      </div>
+
+      <label>نص السؤال:</label>
+      <input type="text" class="q-text" placeholder="اكتب السؤال هنا..." />
+
+      <div class="mcq-area">
+        <div class="grid-2">
+          <div><label>الاختيار 1:</label><input type="text" class="q-opt" placeholder="الاختيار الأول" /></div>
+          <div><label>الاختيار 2:</label><input type="text" class="q-opt" placeholder="الاختيار الثاني" /></div>
+          <div><label>الاختيار 3:</label><input type="text" class="q-opt" placeholder="الاختيار الثالث" /></div>
+          <div><label>الاختيار 4:</label><input type="text" class="q-opt" placeholder="الاختيار الرابع" /></div>
+        </div>
+        <label>نموذج الإجابة (الإجابة الصحيحة):</label>
+        <select class="q-correct">
+          <option value="0">الاختيار 1</option>
+          <option value="1">الاختيار 2</option>
+          <option value="2">الاختيار 3</option>
+          <option value="3">الاختيار 4</option>
+        </select>
+      </div>
+
+      <div class="essay-area hidden">
+        <label>نموذج الإجابة المقالية (للمدرس):</label>
+        <textarea class="q-model-answer" rows="3" placeholder="اكتب العناصر أو الإجابة النموذجية للسؤال المقالي..."></textarea>
+      </div>
+    `;
+
+    const typeSelect = div.querySelector(".q-type");
+    const mcqArea = div.querySelector(".mcq-area");
+    const essayArea = div.querySelector(".essay-area");
+
+    typeSelect.addEventListener("change", () => {
+      if (typeSelect.value === "essay") {
+        mcqArea.classList.add("hidden");
+        essayArea.classList.remove("hidden");
+      } else {
+        mcqArea.classList.remove("hidden");
+        essayArea.classList.add("hidden");
+      }
+    });
+
+    container.appendChild(div);
+  }
+
+  document.getElementById("addQuestionBtn").addEventListener("click", addQuestionBlock);
+
+  document.getElementById("saveExamBtn").addEventListener("click", async () => {
+    const saveBtn = document.getElementById("saveExamBtn");
+    const confirmBox = document.getElementById("publishConfirmBox");
+    const grade = document.getElementById("newExamGrade").value;
+    const title = document.getElementById("newExamTitle").value.trim();
+    const durationMinutes = Number(document.getElementById("newExamDuration").value) || 20;
+    const blocks = [...document.querySelectorAll(".builder-q")];
+
+    if (!title) {
+      showMsg("من فضلك اكتب عنوان الامتحان", "err");
+      return;
+    }
+
+    const questions = [];
+    for (const b of blocks) {
+      const type = b.querySelector(".q-type").value;
+      const text = b.querySelector(".q-text").value.trim();
+      const points = Number(b.querySelector(".q-points").value) || 1;
+
+      if (!text) {
+        showMsg("تأكد من كتابة نص كل سؤال", "err");
+        return;
+      }
+
+      if (type === "mcq") {
+        const options = [...b.querySelectorAll(".q-opt")].map(i => i.value.trim());
+        const correctIndex = Number(b.querySelector(".q-correct").value);
+        if (options.some(o => !o)) {
+          showMsg("تأكد من كتابة جميع الاختيارات الأربعة لسؤال الاختيار من متعدد", "err");
+          return;
+        }
+        questions.push({ type, text, options, correctIndex, points });
+      } else {
+        const modelAnswer = b.querySelector(".q-model-answer").value.trim();
+        if (!modelAnswer) {
+          showMsg("اكتب نموذج الإجابة للسؤال المقالي", "err");
+          return;
+        }
+        questions.push({ type, text, modelAnswer, points });
+      }
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = "جاري النشر...";
+
+    try {
+      const docRef = await addDoc(collection(db, "exams"), {
+        grade,
+        title,
+        durationMinutes,
+        questions,
+        createdAt: serverTimestamp()
+      });
+
+      examsCache[docRef.id] = { id: docRef.id, grade, title, durationMinutes, questions };
+
+      document.getElementById("newExamTitle").value = "";
+      document.getElementById("builderQuestions").innerHTML = "";
+      addQuestionBlock();
+
+      confirmBox.innerHTML = `
+        <div class="msg ok">
+          تم نشر الامتحان بنجاح: <strong>${title}</strong> (${grade}) — المدة: <strong>${durationMinutes} دقيقة</strong>.
+        </div>
+      `;
+      showMsg(`تم نشر الامتحان "${title}" لـ ${grade} بنجاح!`);
+      await loadTeacherExamsDropdown();
+    } catch (err) {
+      console.error(err);
+      showMsg("حدث خطأ أثناء نشر الامتحان: " + err.message, "err");
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "نشر الامتحان ونموذج الإجابة";
+    }
+  });
+
+  document.getElementById("loadExamsBtn").addEventListener("click", async () => {
+    const grade = document.getElementById("studentGradeSelect").value;
+    const listEl = document.getElementById("studentExamsList");
+    listEl.innerHTML = "جاري تحميل الامتحانات...";
+
+    try {
+      const q = query(collection(db, "exams"), where("grade", "==", grade));
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        listEl.innerHTML = `<p>لا توجد امتحانات منشورة لـ <strong>${grade}</strong> حالياً.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      snap.forEach(docSnap => {
+        const exam = { id: docSnap.id, ...docSnap.data() };
+        examsCache[exam.id] = exam;
+        const totalPoints = (exam.questions || []).reduce((sum, qItem) => sum + (qItem.points || 1), 0);
+        const mins = exam.durationMinutes || 20;
+
+        const row = document.createElement("div");
+        row.className = "exam-item";
+        row.innerHTML = `
+          <div>
+            <strong>${exam.title}</strong><br />
+            <span class="badge">${exam.grade}</span>
+            <span class="badge">${exam.questions.length} أسئلة</span>
+            <span class="badge">المدة: ${mins} دقيقة</span>
+            <span class="badge">الدرجة الكلية: ${totalPoints}</span>
+          </div>
+          <button type="button">ابدأ الامتحان</button>
+        `;
+        row.querySelector("button").addEventListener("click", () => openExamForStudent(exam.id));
+        listEl.appendChild(row);
+      });
+    } catch (err) {
+      console.error(err);
+      listEl.innerHTML = `<p class="msg err">تعذر تحميل الامتحانات: ${err.message}</p>`;
+    }
+  });
+
+  function openExamForStudent(examId) {
+    const exam = examsCache[examId];
+    if (!exam) return;
+
+    stopTimer();
+    isSubmitting = false;
+    currentExam = exam;
+
+    document.getElementById("takeExamCard").classList.remove("hidden");
+    document.getElementById("activeExamTitle").textContent = exam.title;
+    const totalPoints = exam.questions.reduce((sum, qItem) => sum + (qItem.points || 1), 0);
+    const mins = exam.durationMinutes || 20;
+    document.getElementById("activeExamMeta").textContent = `${exam.grade} | المدة: ${mins} دقيقة | الدرجة الكلية: ${totalPoints}`;
+    document.getElementById("studentNameInput").value = "";
+
+    const container = document.getElementById("studentQuestionsContainer");
+    container.innerHTML = "";
+
+    exam.questions.forEach((qItem, qIdx) => {
+      const box = document.createElement("div");
+      box.className = "q-box";
+      if (qItem.type === "essay") {
+        box.innerHTML = `
+          <strong>${qIdx + 1}. [مقالي] ${qItem.text} (${qItem.points || 1} درجة)</strong>
+          <textarea class="student-essay-ans" data-qidx="${qIdx}" rows="4" placeholder="اكتب إجابتك المقالية هنا..."></textarea>
+        `;
+      } else {
+        let optsHtml = "";
+        qItem.options.forEach((optText, oIdx) => {
+          optsHtml += `
+            <label style="display:block; margin:6px 0; cursor:pointer;">
+              <input type="radio" name="ans_q_${qIdx}" value="${oIdx}" style="width:auto; margin-left:8px;" />
+              ${optText}
+            </label>
+          `;
+        });
+        box.innerHTML = `<strong>${qIdx + 1}. [اختياري] ${qItem.text} (${qItem.points || 1} درجة)</strong>${optsHtml}`;
+      }
+      container.appendChild(box);
+    });
+
+    let remainingSec = mins * 60;
+    const timerEl = document.getElementById("examTimerDisplay");
+    timerEl.textContent = `الوقت المتبقي: ${formatTime(remainingSec)}`;
+
+    timerInterval = setInterval(() => {
+      remainingSec--;
+      if (remainingSec <= 0) {
+        timerEl.textContent = "الوقت المتبقي: 00:00";
+        stopTimer();
+        submitStudentExam(true);
+      } else {
+        timerEl.textContent = `الوقت المتبقي: ${formatTime(remainingSec)}`;
+      }
+    }, 1000);
+
+    document.getElementById("takeExamCard").scrollIntoView({ behavior: "smooth" });
+  }
+
+  document.getElementById("cancelExamBtn").addEventListener("click", () => {
+    stopTimer();
+    currentExam = null;
+    document.getElementById("takeExamCard").classList.add("hidden");
+  });
+
+  async function submitStudentExam(autoSubmittedByTimer = false) {
+    if (!currentExam || isSubmitting) return;
+    const studentName = document.getElementById("studentNameInput").value.trim();
+
+    if (!studentName) {
+      if (autoSubmittedByTimer) {
+        showMsg("انتهى وقت الامتحان ولم يتم تسجيل إجابة لعدم كتابة اسم الطالب.", "err");
+        document.getElementById("takeExamCard").classList.add("hidden");
+        currentExam = null;
+        return;
+      }
+      showMsg("من فضلك اكتب اسمك قبل إرسال الامتحان", "err");
+      return;
+    }
+
+    const lockId = buildStudentLockId(currentExam.id, studentName);
+
+    let autoScore = 0;
+    let total = 0;
+    let hasEssay = false;
+    const answers = [];
+
+    for (let i = 0; i < currentExam.questions.length; i++) {
+      const qItem = currentExam.questions[i];
+      const pts = qItem.points || 1;
+      total += pts;
+
+      if (qItem.type === "essay") {
+        hasEssay = true;
+        const essayEl = document.querySelector(`.student-essay-ans[data-qidx="${i}"]`);
+        const essayText = essayEl ? essayEl.value.trim() : "";
+        if (!essayText && !autoSubmittedByTimer) {
+          showMsg(`من فضلك اكتب إجابة السؤال المقالي رقم ${i + 1}`, "err");
+          return;
+        }
+        answers.push({
+          type: "essay",
+          questionText: qItem.text,
+          modelAnswer: qItem.modelAnswer || "",
+          maxPoints: pts,
+          essayAnswer: essayText || "(لم يكتب إجابة قبل انتهاء الوقت)"
+        });
+      } else {
+        const chosen = document.querySelector(`input[name="ans_q_${i}"]:checked`);
+        if (!chosen && !autoSubmittedByTimer) {
+          showMsg(`من فضلك أجب عن السؤال رقم ${i + 1}`, "err");
+          return;
+        }
+        const chosenIdx = chosen ? Number(chosen.value) : -1;
+        const isCorrect = chosenIdx === qItem.correctIndex;
+        if (isCorrect) autoScore += pts;
+        answers.push({
+          type: "mcq",
+          questionText: qItem.text,
+          chosenIndex: chosenIdx,
+          correctIndex: qItem.correctIndex,
+          isCorrect,
+          maxPoints: pts
+        });
+      }
+    }
+
+    const submitBtn = document.getElementById("submitExamBtn");
+    isSubmitting = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "جاري الإرسال...";
+
+    try {
+      const lockRef = doc(db, "examAttempts", lockId);
+      const existingLock = await getDoc(lockRef);
+
+      if (existingLock.exists()) {
+        stopTimer();
+        document.getElementById("takeExamCard").classList.add("hidden");
+        currentExam = null;
+        showMsg(`عذراً يا ${studentName}، تم تسجيل دخولك وحلك لهذا الامتحان من قبل ولا يُسمح بالدخول مرة أخرى.`, "err");
+        return;
+      }
+
+      await setDoc(lockRef, {
+        examId: currentExam.id,
+        studentName,
+        normalizedName: normalizeStudentName(studentName),
+        createdAt: serverTimestamp()
+      });
+
+      await addDoc(collection(db, "submissions"), {
+        examId: currentExam.id,
+        examTitle: currentExam.title,
+        grade: currentExam.grade,
+        studentName,
+        score: autoScore,
+        total,
+        needsEssayReview: hasEssay,
+        autoSubmittedByTimer,
+        answers,
+        submittedAt: serverTimestamp()
+      });
+
+      stopTimer();
+      document.getElementById("takeExamCard").classList.add("hidden");
+      currentExam = null;
+
+      const prefix = autoSubmittedByTimer ? "انتهى الوقت وتم إرسال إجابتك تلقائياً! " : "تم إرسال إجابتك بنجاح! ";
+      showMsg(
+        hasEssay
+          ? `${prefix}درجة الاختياري المبدئية يا ${studentName}: ${autoScore} من ${total} (وفي انتظار مراجعة المقال)`
+          : `${prefix}درجتك يا ${studentName}: ${autoScore} من ${total}`
+      );
+    } catch (err) {
+      console.error(err);
+      showMsg("حدث خطأ أثناء إرسال الإجابة: " + err.message, "err");
+    } finally {
+      isSubmitting = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "إرسال الإجابات";
+    }
+  }
+
+  document.getElementById("submitExamBtn").addEventListener("click", () => submitStudentExam(false));
+
+  async function loadTeacherExamsDropdown() {
+    const select = document.getElementById("resultsExamSelect");
+    select.innerHTML = "";
+    const snap = await getDocs(collection(db, "exams"));
+    snap.forEach(docSnap => {
+      const data = docSnap.data();
+      const opt = document.createElement("option");
+      opt.value = docSnap.id;
+      opt.textContent = `${data.title} (${data.grade})`;
+      select.appendChild(opt);
+    });
+    if (select.value) {
+      await loadResultsForExam(select.value);
+    } else {
+      document.getElementById("resultsContainer").innerHTML = "<p>لا توجد امتحانات بعد.</p>";
+    }
+  }
+
+  async function loadResultsForExam(examId) {
+    const container = document.getElementById("resultsContainer");
+    container.innerHTML = "جاري تحميل النتائج...";
+    try {
+      const q = query(collection(db, "submissions"), where("examId", "==", examId));
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        container.innerHTML = "<p>لا يوجد طلاب حلوا هذا الامتحان حتى الآن.</p>";
+        return;
+      }
+      container.innerHTML = "";
+      snap.forEach(docSnap => {
+        const subId = docSnap.id;
+        const r = docSnap.data();
+        const essayItems = (r.answers || []).filter(a => a.type === "essay");
+
+        let essaysHtml = "";
+        essayItems.forEach((eItem, idx) => {
+          essaysHtml += `
+            <div class="essay-box">
+              <div><strong>سؤال مقالي ${idx + 1} (${eItem.maxPoints} درجة):</strong> ${eItem.questionText}</div>
+              <div style="margin-top:6px;"><strong>إجابة الطالب:</strong> ${eItem.essayAnswer}</div>
+              <div style="margin-top:6px; color:#1d4ed8;"><strong>نموذج الإجابة:</strong> ${eItem.modelAnswer || "—"}</div>
+            </div>
+          `;
+        });
+
+        const item = document.createElement("div");
+        item.className = "result-card";
+        item.innerHTML = `
+          <div class="result-name">${r.studentName}</div>
+          <div class="result-score">النتيجة: <span class="cur-score">${r.score}</span> / ${r.total} ${r.needsEssayReview ? '<span class="badge">يوجد مقالي</span>' : ''}</div>
+          ${essaysHtml}
+          <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="number" class="new-score-input" value="${r.score}" min="0" max="${r.total}" style="width:120px; margin:0;" />
+            <button type="button" class="success save-score-btn">حفظ الدرجة النهائية</button>
+          </div>
+        `;
+
+        item.querySelector(".save-score-btn").addEventListener("click", async () => {
+          const updatedScore = Number(item.querySelector(".new-score-input").value);
+          if (Number.isNaN(updatedScore) || updatedScore < 0) {
+            showMsg("أدخل درجة صحيحة", "err");
+            return;
+          }
+          try {
+            await updateDoc(doc(db, "submissions", subId), {
+              score: updatedScore,
+              needsEssayReview: false
+            });
+            item.querySelector(".cur-score").textContent = updatedScore;
+            showMsg(`تم تحديث نتيجة ${r.studentName} إلى ${updatedScore} / ${r.total}`);
+          } catch (err) {
+            console.error(err);
+            showMsg("تعذر تحديث الدرجة: " + err.message, "err");
+          }
+        });
+
+        container.appendChild(item);
+      });
+    } catch (err) {
+      console.error(err);
+      container.innerHTML = `<p class="msg err">تعذر تحميل النتائج: ${err.message}</p>`;
+    }
+  }
+
+  document.getElementById("loadResultsBtn").addEventListener("click", async () => {
+    const examId = document.getElementById("resultsExamSelect").value;
+    if (examId) await loadResultsForExam(examId);
+  });
+</script>
+</body>
+</html>
